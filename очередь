@@ -1,0 +1,109 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+)
+
+// Queue представляет структуру данных очередь (FIFO)
+type Queue[T any] struct {
+	items []T
+	front int // индекс начала очереди
+	rear  int // индекс конца очереди
+	count int // количество элементов
+}
+
+// NewQueue создает новую очередь с указанной вместимостью
+func NewQueue[T any](capacity int) *Queue[T] {
+	return &Queue[T]{
+		items: make([]T, capacity),
+		front: 0,
+		rear:  -1,
+		count: 0,
+	}
+}
+
+// resize увеличивает вместимость очереди в 2 раза
+func (q *Queue[T]) resize() {
+	newCap := len(q.items) * 2
+	newItems := make([]T, newCap)
+	
+	// Копируем элементы в правильном порядке
+	for i := 0; i < q.count; i++ {
+		newItems[i] = q.items[(q.front+i)%len(q.items)]
+	}
+	
+	q.items = newItems
+	q.front = 0
+	q.rear = q.count - 1
+}
+
+// Enqueue добавляет элемент в конец очереди
+func (q *Queue[T]) Enqueue(value T) error {
+	if q.count == len(q.items) {
+		q.resize()
+	}
+	
+	q.rear = (q.rear + 1) % len(q.items)
+	q.items[q.rear] = value
+	q.count++
+	return nil
+}
+
+// Dequeue удаляет и возвращает первый элемент очереди
+func (q *Queue[T]) Dequeue() (T, error) {
+	if q.IsEmpty() {
+		var zero T
+		return zero, errors.New("очередь пуста")
+	}
+	
+	value := q.items[q.front]
+	q.front = (q.front + 1) % len(q.items)
+	q.count--
+	return value, nil
+}
+
+// Front возвращает первый элемент без удаления
+func (q *Queue[T]) Front() (T, error) {
+	if q.IsEmpty() {
+		var zero T
+		return zero, errors.New("очередь пуста")
+	}
+	return q.items[q.front], nil
+}
+
+// IsEmpty проверяет, пуста ли очередь
+func (q *Queue[T]) IsEmpty() bool {
+	return q.count == 0
+}
+
+// Size возвращает количество элементов в очереди
+func (q *Queue[T]) Size() int {
+	return q.count
+}
+
+// Print выводит содержимое очереди
+func (q *Queue[T]) Print() {
+	fmt.Print("Очередь (с начала в конец): ")
+	for i := 0; i < q.count; i++ {
+		idx := (q.front + i) % len(q.items)
+		fmt.Printf("%v ", q.items[idx])
+	}
+	fmt.Println()
+}
+
+// Пример использования
+func main() {
+	queue := NewQueue[string](3)
+	queue.Enqueue("Первый")
+	queue.Enqueue("Второй")
+	queue.Enqueue("Третий")
+	queue.Print() // Первый Второй Третий
+
+	front, _ := queue.Front()
+	fmt.Printf("Первый элемент: %s\n", front)
+	
+	dequeued, _ := queue.Dequeue()
+	fmt.Printf("Извлечение: %s\n", dequeued)
+	queue.Print() // Второй Третий
+}

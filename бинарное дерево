@@ -1,0 +1,192 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+)
+
+// Node представляет узел бинарного дерева
+type Node[T any] struct {
+	Data  T
+	Left  *Node[T]
+	Right *Node[T]
+}
+
+// BinaryTree представляет бинарное дерево поиска
+type BinaryTree[T any] struct {
+	Root   *Node[T]
+	less   func(a, b T) bool // функция сравнения
+	equals func(a, b T) bool // функция проверки равенства
+}
+
+// NewBinaryTree создает новое бинарное дерево поиска
+func NewBinaryTree[T any](less func(a, b T) bool, equals func(a, b T) bool) *BinaryTree[T] {
+	return &BinaryTree[T]{
+		Root:   nil,
+		less:   less,
+		equals: equals,
+	}
+}
+
+// Insert добавляет значение в дерево
+func (bt *BinaryTree[T]) Insert(value T) {
+	bt.Root = bt.insertRec(bt.Root, value)
+}
+
+func (bt *BinaryTree[T]) insertRec(node *Node[T], value T) *Node[T] {
+	if node == nil {
+		return &Node[T]{Data: value, Left: nil, Right: nil}
+	}
+	
+	if bt.less(value, node.Data) {
+		node.Left = bt.insertRec(node.Left, value)
+	} else if bt.less(node.Data, value) {
+		node.Right = bt.insertRec(node.Right, value)
+	}
+	// Если равны - ничего не делаем (или можно добавить дубликаты)
+	return node
+}
+
+// Search ищет значение в дереве
+func (bt *BinaryTree[T]) Search(value T) bool {
+	return bt.searchRec(bt.Root, value)
+}
+
+func (bt *BinaryTree[T]) searchRec(node *Node[T], value T) bool {
+	if node == nil {
+		return false
+	}
+	
+	if bt.equals(node.Data, value) {
+		return true
+	}
+	
+	if bt.less(value, node.Data) {
+		return bt.searchRec(node.Left, value)
+	}
+	return bt.searchRec(node.Right, value)
+}
+
+// FindMin находит минимальное значение в поддереве
+func (bt *BinaryTree[T]) FindMin(node *Node[T]) *Node[T] {
+	current := node
+	for current != nil && current.Left != nil {
+		current = current.Left
+	}
+	return current
+}
+
+// Remove удаляет значение из дерева
+func (bt *BinaryTree[T]) Remove(value T) error {
+	var err error
+	bt.Root, err = bt.removeRec(bt.Root, value)
+	return err
+}
+
+func (bt *BinaryTree[T]) removeRec(node *Node[T], value T) (*Node[T], error) {
+	if node == nil {
+		return nil, errors.New("значение не найдено")
+	}
+	
+	if bt.less(value, node.Data) {
+		left, err := bt.removeRec(node.Left, value)
+		node.Left = left
+		return node, err
+	} else if bt.less(node.Data, value) {
+		right, err := bt.removeRec(node.Right, value)
+		node.Right = right
+		return node, err
+	}
+	
+	// Нашли узел для удаления
+	if node.Left == nil {
+		return node.Right, nil
+	} else if node.Right == nil {
+		return node.Left, nil
+	}
+	
+	// Узел с двумя потомками: заменяем на минимальный из правого поддерева
+	minNode := bt.FindMin(node.Right)
+	node.Data = minNode.Data
+	right, err := bt.removeRec(node.Right, minNode.Data)
+	node.Right = right
+	return node, err
+}
+
+// Обходы дерева
+
+// InOrder - симметричный обход (левый-корень-правый)
+func (bt *BinaryTree[T]) InOrder() {
+	fmt.Print("Симметричный обход: ")
+	bt.inOrderRec(bt.Root)
+	fmt.Println()
+}
+
+func (bt *BinaryTree[T]) inOrderRec(node *Node[T]) {
+	if node != nil {
+		bt.inOrderRec(node.Left)
+		fmt.Printf("%v ", node.Data)
+		bt.inOrderRec(node.Right)
+	}
+}
+
+// PreOrder - прямой обход (корень-левый-правый)
+func (bt *BinaryTree[T]) PreOrder() {
+	fmt.Print("Прямой обход: ")
+	bt.preOrderRec(bt.Root)
+	fmt.Println()
+}
+
+func (bt *BinaryTree[T]) preOrderRec(node *Node[T]) {
+	if node != nil {
+		fmt.Printf("%v ", node.Data)
+		bt.preOrderRec(node.Left)
+		bt.preOrderRec(node.Right)
+	}
+}
+
+// PostOrder - обратный обход (левый-правый-корень)
+func (bt *BinaryTree[T]) PostOrder() {
+	fmt.Print("Обратный обход: ")
+	bt.postOrderRec(bt.Root)
+	fmt.Println()
+}
+
+func (bt *BinaryTree[T]) postOrderRec(node *Node[T]) {
+	if node != nil {
+		bt.postOrderRec(node.Left)
+		bt.postOrderRec(node.Right)
+		fmt.Printf("%v ", node.Data)
+	}
+}
+
+// IsEmpty проверяет, пусто ли дерево
+func (bt *BinaryTree[T]) IsEmpty() bool {
+	return bt.Root == nil
+}
+
+// Пример использования
+func main() {
+	// Создаем дерево для int
+	less := func(a, b int) bool { return a < b }
+	equals := func(a, b int) bool { return a == b }
+	
+	tree := NewBinaryTree[int](less, equals)
+	
+	// Вставляем элементы
+	values := []int{50, 30, 70, 20, 40, 60, 80}
+	for _, v := range values {
+		tree.Insert(v)
+	}
+	
+	tree.InOrder()   // 20 30 40 50 60 70 80
+	tree.PreOrder()  // 50 30 20 40 70 60 80
+	tree.PostOrder() // 20 40 30 60 80 70 50
+	
+	fmt.Printf("Поиск 40: %v\n", tree.Search(40))
+	fmt.Printf("Поиск 100: %v\n", tree.Search(100))
+	
+	tree.Remove(30)
+	fmt.Print("После удаления 30: ")
+	tree.InOrder() // 20 40 50 60 70 80
+}
